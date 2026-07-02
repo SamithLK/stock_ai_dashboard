@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Stock AI Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background: #f4f4f4;
+        }
+
+        .card {
+            background: white;
+            display: inline-block;
+            padding: 15px;
+            margin: 10px;
+            border-radius: 10px;
+            width: 150px;
+        }
+
+        .buy { color: green; }
+        .sell { color: red; }
+    </style>
+</head>
+
+<body>
+
+<h1>📊 Stock AI Dashboard (Level 2 AI)</h1>
+
+<form method="POST">
+    <input type="text" name="ticker" placeholder="AAPL">
+    <button type="submit">Search</button>
+</form>
+
+<h2>{{ ticker }}</h2>
+
+<!-- AI CARDS -->
+<div>
+    <div class="card">
+        <h3>Trend</h3>
+        <p>{{ trend }}</p>
+    </div>
+
+    <div class="card">
+        <h3>Change %</h3>
+        <p>{{ change }}%</p>
+    </div>
+
+    <div class="card">
+        <h3>Signal</h3>
+        <p>{{ signal }}</p>
+    </div>
+
+    <div class="card">
+        <h3>MA 7</h3>
+        <p>{{ ma_7 }}</p>
+    </div>
+
+    <div class="card">
+        <h3>MA 30</h3>
+        <p>{{ ma_30 }}</p>
+    </div>
+</div>
+
+<canvas id="chart" width="900" height="400"></canvas>
+
+<script>
+const labels = {{ data | map(attribute='date') | list | tojson }};
+const values = {{ data | map(attribute='close') | list | tojson }};
+
+new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: {
+        labels: labels,
+        datasets: [{
+            label: "Close Price",
+            data: values,
+            borderColor: "blue",
+            tension: 0.3
+        }]
+    }
+});
+</script>
+
+</body>
+</html>
