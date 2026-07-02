@@ -1,81 +1,72 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Stock AI Dashboard</title>
+    <title>Stock AI Level 5</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
         body {
             font-family: Arial;
             text-align: center;
-            background: #f4f4f4;
+            background: #f0f2f5;
         }
 
         .card {
-            background: white;
             display: inline-block;
+            background: white;
             padding: 15px;
             margin: 10px;
-            border-radius: 10px;
-            width: 150px;
+            border-radius: 12px;
+            width: 180px;
+            box-shadow: 0px 2px 8px rgba(0,0,0,0.1);
         }
 
-        .buy { color: green; }
-        .sell { color: red; }
+        .buy { color: green; font-weight: bold; }
+        .sell { color: red; font-weight: bold; }
+        .hold { color: orange; font-weight: bold; }
     </style>
 </head>
 
 <body>
 
-<h1>📊 Stock AI Dashboard (Level 2 AI)</h1>
+<h1>🤖 Stock AI Level 5 Dashboard</h1>
 
 <form method="POST">
-    <input type="text" name="ticker" placeholder="AAPL">
-    <button type="submit">Search</button>
+    <input type="text" name="ticker" placeholder="AAPL" required>
+    <button type="submit">Analyze</button>
 </form>
 
 <h2>{{ ticker }}</h2>
 
-<!-- AI CARDS -->
+{% if error %}
+<p style="color:red;">{{ error }}</p>
+{% endif %}
+
+<!-- CARDS -->
 <div>
-    <div class="card">
-        <h3>Trend</h3>
-        <p>{{ trend }}</p>
-    </div>
-
-    <div class="card">
-        <h3>Change %</h3>
-        <p>{{ change }}%</p>
-    </div>
-
-    <div class="card">
-        <h3>Signal</h3>
-        <p>{{ signal }}</p>
-    </div>
-
-    <div class="card">
-        <h3>MA 7</h3>
-        <p>{{ ma_7 }}</p>
-    </div>
-
-    <div class="card">
-        <h3>MA 30</h3>
-        <p>{{ ma_30 }}</p>
-    </div>
+    <div class="card"><h3>Price</h3><p>{{ current_price }}</p></div>
+    <div class="card"><h3>Prediction</h3><p>{{ prediction }}</p></div>
+    <div class="card"><h3>MA7</h3><p>{{ ma7 }}</p></div>
+    <div class="card"><h3>MA21</h3><p>{{ ma21 }}</p></div>
+    <div class="card"><h3>Trend</h3><p>{{ trend }}</p></div>
+    <div class="card"><h3>Signal</h3><p class="{{ signal.split()[0].lower() }}">{{ signal }}</p></div>
+    <div class="card"><h3>Risk</h3><p>{{ risk }}</p></div>
+    <div class="card"><h3>Confidence</h3><p>{{ confidence }}%</p></div>
 </div>
 
+<!-- CHART -->
 <canvas id="chart" width="900" height="400"></canvas>
 
 <script>
-const labels = {{ data | map(attribute='date') | list | tojson }};
-const values = {{ data | map(attribute='close') | list | tojson }};
+const labels = {{ data | map(attribute='day') | list | tojson }};
+const values = {{ data | map(attribute='price') | list | tojson }};
 
 new Chart(document.getElementById("chart"), {
     type: "line",
     data: {
         labels: labels,
         datasets: [{
-            label: "Close Price",
+            label: "Stock Price",
             data: values,
             borderColor: "blue",
             tension: 0.3

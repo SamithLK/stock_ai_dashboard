@@ -1,69 +1,92 @@
 from flask import Flask, render_template, request
 import yfinance as yf
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import LinearRegression
 
 app = Flask(__name__)
 
+# ---------------- AI CORE FUNCTION ----------------
+def predict_stock(closes):
+    X = np.arange(len(closes)).reshape(-1, 1)
+    y = closes
+
+    model = LinearRegression()
+    model.fit(X, y)
+
+    next_day = np.array([[len(closes)]])
+    prediction = model.predict(next_day)[0]
+
+    return prediction
+
+# ---------------- CONFIDENCE SCORE ----------------
+def confidence(closes):
+    changes = np.diff(closes)
+    volatility = np.std(changes)
+
+    # Simple confidence model (lower volatility = higher confidence)
+    conf = max(0, 100 - (volatility / np.mean(closes)) * 100)
+    return round(conf, 2)
+
+# ---------------- FLASK APP ----------------
 @app.route("/", methods=["GET", "POST"])
 def home():
     ticker = "AAPL"
 
     if request.method == "POST":
-        ticker = request.form["ticker"].upper()
+        ticker = request.form.get("ticker", "AAPL").upper()
 
     stock = yf.Ticker(ticker)
-    hist = stock.history(period="3mo")
+    hist = stock.history(period="1y")
 
-    closes = []
+    if hist.empty:
+        return render_template("index.html", error="No data found")
 
-    data = []
+    closes = hist["Close"].values
 
-    for index, row in hist.iterrows():
-        closes.append(float(row["Close"]))
-        data.append({
-            "date": index.strftime("%Y-%m-%d"),
-            "close": float(row["Close"])
-        })
+    # ---------------- MAIN AI PREDICTION ----------------
+    prediction = predict_stock(closes)
+    current_price = float(closes[-1])
 
-    # -------- AI FEATURES --------
+    # ---------------- MOVING AVERAGES ----------------
+    ma7 = np.mean(closes[-7:]) if len(closes) >= 7 else np.mean(closes)
+    ma21 = np.mean(closes[-21:]) if len(closes) >= 21 else np.mean(closes)
 
-    def moving_average(values, window):
-        if len(values) < window:
-            return None
-        return sum(values[-window:]) / window
+    # ---------------- TREND ANALYSIS ----------------
+    trend = "UP 📈" if prediction > current_price else "DOWN 📉"
 
-    ma_7 = moving_average(closes, 7)
-    ma_30 = moving_average(closes, 30)
-
-    # Trend detection
-    if len(closes) >= 2:
-        trend = "UP 📈" if closes[-1] > closes[-2] else "DOWN 📉"
-    else:
-        trend = "N/A"
-
-    # Price change %
-    if len(closes) >= 2:
-        change = ((closes[-1] - closes[-2]) / closes[-2]) * 100
-    else:
-        change = 0
-
-    # Buy/Sell signal (simple logic)
-    if ma_7 and ma_30:
-        if ma_7 > ma_30:
-            signal = "BUY 🟢"
-        else:
-            signal = "SELL 🔴"
+    # ---------------- TRADE SIGNAL ----------------
+    if ma7 > ma21 and current_price > ma7:
+        signal = "BUY 🟢"
+    elif ma7 < ma21 and current_price < ma7:
+        signal = "SELL 🔴"
     else:
         signal = "HOLD ⏳"
+
+    # ---------------- RISK LEVEL ----------------
+    volatility = np.std(closes[-15:])
+    risk = "HIGH ⚠️" if volatility > current_price * 0.04 else "LOW 🟢"
+
+    # ---------------- AI CONFIDENCE ----------------
+    conf = confidence(closes)
+
+    # ---------------- CHART DATA ----------------
+    data = []
+    for i, price in enumerate(closes):
+        data.append({"day": i, "price": float(price)})
 
     return render_template(
         "index.html",
         ticker=ticker,
         data=data,
-        ma_7=ma_7,
-        ma_30=ma_30,
+        prediction=round(prediction, 2),
+        current_price=round(current_price, 2),
+        ma7=round(ma7, 2),
+        ma21=round(ma21, 2),
         trend=trend,
-        change=round(change, 2),
-        signal=signal
+        signal=signal,
+        risk=risk,
+        confidence=conf
     )
 
 if __name__ == "__main__":
